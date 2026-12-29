@@ -46,6 +46,35 @@ pub static LAST_SEEN: AtomicU64 = AtomicU64::new(0);
 /// Which table applies: the mouse that reported input last.
 pub static DEVICE: AtomicUsize = AtomicUsize::new(0);
 
+/// Extra buttons seen since the start, one bit per control: remapped, or left to Windows.
+static REMAPPED: AtomicUsize = AtomicUsize::new(0);
+static PASSED: AtomicUsize = AtomicUsize::new(0);
+
+/// Only atomics: this runs in the callback.
+fn note(event: Event, swallowed: bool) {
+    if let Event::Down(control @ (Control::Middle | Control::X1 | Control::X2)) = event {
+        let seen = if swallowed { &REMAPPED } else { &PASSED };
+        seen.fetch_or(1 << control.index(), Ordering::Relaxed);
+    }
+}
+
+/// Lines for the log about buttons not yet reported; `logged` keeps what was.
+pub fn new_presses(logged: &mut [usize; 2]) -> Vec<String> {
+    let kinds = [(&REMAPPED, "remapped"), (&PASSED, "passed through unchanged")];
+    let mut lines = Vec::new();
+    for ((seen, what), logged) in kinds.into_iter().zip(logged) {
+        let new = seen.load(Ordering::Relaxed) & !*logged;
+        *logged |= new;
+        lines.extend(
+            Control::ALL
+                .into_iter()
+                .filter(|c| new & (1 << c.index()) != 0)
+                .map(|c| format!("{} pressed: {what}", c.label())),
+        );
+    }
+    lines
+}
+
 /// Collected by the self test.
 #[derive(Default)]
 pub struct Trace {
@@ -175,10 +204,14 @@ impl Context {
         if info.dwExtraInfo == TAG && message == WM_MOUSEMOVE {
             return true;
         }
-        if info.dwExtraInfo == TAG || (info.flags & LLMHF_INJECTED != 0 && !self.active.settings.remap_injected) {
+        if info.dwExtraInfo == TAG {
             return false;
         }
-        event(message, info).is_some_and(|e| self.step(e))
+        let Some(event) = event(message, info) else { return false };
+        let ignored = info.flags & LLMHF_INJECTED != 0 && !self.active.settings.remap_injected;
+        let swallow = !ignored && self.step(event);
+        note(event, swallow);
+        swallow
     }
 }
 
@@ -306,5 +339,21 @@ impl Hook {
     pub fn stop(self) -> Option<Trace> {
         self.post(WM_QUIT, 0, 0);
         self.thread.join().ok().flatten()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn each_extra_button_is_reported_once() {
+        let mut logged = [0; 2];
+        note(Event::Down(Control::Left), false);
+        note(Event::Down(Control::X1), true);
+        note(Event::Down(Control::X2), false);
+        assert_eq!(new_presses(&mut logged).len(), 2);
+        note(Event::Down(Control::X1), true);
+        assert!(new_presses(&mut logged).is_empty());
     }
 }

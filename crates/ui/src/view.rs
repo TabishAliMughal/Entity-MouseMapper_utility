@@ -313,12 +313,26 @@ impl View {
         match self.config.save(&self.path, buttons_swapped()) {
             Ok(()) => {
                 self.saved = self.config.clone();
-                self.say("Saved", false);
-                if !shell::engine_running() {
-                    self.start_engine();
-                }
+                self.apply();
             }
             Err(e) => self.say(e, true),
+        }
+    }
+
+    /// Says whether what was just saved is really in use.
+    fn apply(&mut self) {
+        if !shell::engine_running() {
+            self.say("Saved. Starting the engine.", false);
+            self.start_engine();
+        } else if shell::foreign_engine().is_some() {
+            self.say("Saved, but not applied. Press \"Use this copy\".", true);
+        } else {
+            match shell::reload() {
+                emm_engine::RELOADED => self.say("Saved and applied", false),
+                emm_engine::UNREADABLE => self.say("Saved, but the engine could not read it", true),
+                _ => self
+                    .say("Saved. The engine did not confirm: choose Exit on its tray icon and start it again.", true),
+            }
         }
     }
 
@@ -721,6 +735,22 @@ impl View {
                     .text_color(cx.theme().danger)
                     .child("With a hold or chord, this button clicks only when released, so you cannot drag with it."),
             );
+        }
+        let (layer, control) = (self.layer, self.control);
+        if self.device.is_empty() && self.profile().has_own(layer, control) {
+            editor = editor
+                .child(div().text_sm().text_color(cx.theme().danger).child(
+                    "A mouse has its own setting for this button, so what you choose under All mice does not reach it.",
+                ))
+                .child(self.button(
+                    "drop-own",
+                    "Use the All mice setting for every mouse",
+                    cx,
+                    move |this, window, cx| {
+                        this.profile_mut().drop_own(layer, control);
+                        this.fill(window, cx);
+                    },
+                ));
         }
         page.child(self.devices_row(cx)).child(layers).child(h_flex().gap_3().items_start().child(list).child(editor))
     }

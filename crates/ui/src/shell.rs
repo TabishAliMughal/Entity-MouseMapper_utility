@@ -3,14 +3,15 @@
 use std::path::{Path, PathBuf};
 
 use emm_engine::win::{process_path, wide};
-use emm_engine::{TEST_MESSAGE, WINDOW_CLASS};
+use emm_engine::{RELOAD_MESSAGE, TEST_MESSAGE, WINDOW_CLASS};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
 use windows_sys::Win32::UI::WindowsAndMessaging::{
-    FindWindowW, GetWindowThreadProcessId, PostMessageW, RegisterWindowMessageW, SW_SHOWNORMAL, WM_CLOSE,
+    FindWindowW, GetWindowThreadProcessId, PostMessageW, RegisterWindowMessageW, SMTO_ABORTIFHUNG, SW_SHOWNORMAL,
+    SendMessageTimeoutW, WM_CLOSE,
 };
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -50,6 +51,18 @@ pub fn close_engine() {
         // SAFETY: posting to a window that is gone just fails.
         unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
     }
+}
+
+/// Has the running engine read the settings now. Zero: no answer (an older or elevated engine).
+pub fn reload() -> usize {
+    let name = wide(RELOAD_MESSAGE);
+    let mut answer = 0;
+    // SAFETY: the name ends in NUL and `answer` is valid for writes; a window that is gone just fails.
+    unsafe {
+        let message = RegisterWindowMessageW(name.as_ptr());
+        SendMessageTimeoutW(engine_window(), message, 0, 0, SMTO_ABORTIFHUNG, 2000, &mut answer);
+    }
+    answer
 }
 
 /// Asks the engine to leave the buttons alone for `seconds`; zero ends that.

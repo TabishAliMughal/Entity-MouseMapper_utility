@@ -152,6 +152,16 @@ pub fn wildcard(pattern: &str, text: &str) -> bool {
 }
 
 impl Profile {
+    /// Whether some mouse has its own entry for this control, which wins over the one for all mice.
+    pub fn has_own(&self, layer: usize, control: Control) -> bool {
+        self.layers[layer].iter().any(|e| e.control == control && !e.device.is_empty())
+    }
+
+    /// Makes every mouse follow the entry for all mice again.
+    pub fn drop_own(&mut self, layer: usize, control: Control) {
+        self.layers[layer].retain(|e| e.control != control || e.device.is_empty());
+    }
+
     pub fn matches(&self, w: &Window) -> bool {
         self.enabled
             && [(&self.process, &w.process), (&self.class, &w.class), (&self.title, &w.title)]
@@ -423,6 +433,18 @@ mod tests {
         assert!(c.is_unmapped());
         c.profiles[0].layers[2] = vec![entry("", Control::X1, "copy")];
         assert!(!c.is_unmapped());
+    }
+
+    #[test]
+    fn a_mouse_of_its_own_hides_changes_for_all_mice_until_dropped() {
+        let mut c = Config::default();
+        c.default.layers[0] = vec![entry("", Control::X1, "copy"), entry("1:2", Control::X1, "cut")];
+        let tap = |c: &Config| c.table(None, "1:2").layers[0][Control::X1.index()].as_ref().unwrap().tap.clone();
+        assert!(c.default.has_own(0, Control::X1));
+        assert_eq!(tap(&c), "cut".parse().ok());
+        c.default.drop_own(0, Control::X1);
+        assert!(!c.default.has_own(0, Control::X1));
+        assert_eq!(tap(&c), "copy".parse().ok());
     }
 
     #[test]

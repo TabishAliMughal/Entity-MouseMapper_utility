@@ -20,7 +20,9 @@ touch "$stage/portable.flag"
 powershell -NoProfile -Command "Compress-Archive -Force -Path '$stage/*' -DestinationPath '$stage-portable.zip'"
 rm -rf "$stage"
 if command -v iscc >/dev/null; then
-  MSYS2_ARG_CONV_EXCL='/D' iscc "/DVersion=$version" "/DArch=$arch" "/DSource=$(cygpath -w "$(realpath "$out")")" installer/setup.iss
+  # SEED_CONFIG=<config.json>: a local build that brings those mappings along. Not for releases.
+  MSYS2_ARG_CONV_EXCL='/D' iscc "/DVersion=$version" "/DArch=$arch" "/DSource=$(cygpath -w "$(realpath "$out")")" \
+    ${SEED_CONFIG:+"/DSeed=$(cygpath -w "$(realpath "$SEED_CONFIG")")"} installer/setup.iss
 else
   echo "Inno Setup (iscc) not found: no installer built"
 fi

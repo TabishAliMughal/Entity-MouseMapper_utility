@@ -24,9 +24,16 @@ OutputDir=..\dist
 OutputBaseFilename=EntityMouseMapper-{#Version}-{#Arch}-setup
 UninstallDisplayIcon={app}\emm-ui.exe
 
+[Tasks]
+Name: "startup"; Description: "Start with Windows"; Flags: unchecked
+
 [Files]
 Source: "{#Source}\emm-engine.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Source}\emm-ui.exe"; DestDir: "{app}"; Flags: ignoreversion
+#ifdef Seed
+; A local build for one PC: carries that user's mappings over from a portable copy. Never for a release.
+Source: "{#Seed}"; DestDir: "{userappdata}\Entity Mouse Mapper"; DestName: "config.json"; Flags: onlyifdoesntexist uninsneveruninstall
+#endif
 
 [Icons]
 Name: "{autoprograms}\Entity Mouse Mapper"; Filename: "{app}\emm-ui.exe"
@@ -42,3 +49,35 @@ Filename: "{sys}\taskkill.exe"; Parameters: "/IM emm-engine.exe"; Flags: runhidd
 [Registry]
 ; The "start at sign-in" value the settings window writes.
 Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: none; ValueName: "EntityMouseMapper"; Flags: uninsdeletevalue dontcreatekey
+Root: HKCU; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "EntityMouseMapper"; ValueData: """{app}\emm-engine.exe"""; Tasks: startup
+
+[Code]
+// An engine already running, from any folder, would keep the new one from starting.
+procedure CloseEngine();
+var
+  Window: HWND;
+  I: Integer;
+begin
+  Window := FindWindowByClassName('EntityMouseMapper.Engine');
+  if Window = 0 then
+    exit;
+  PostMessage(Window, 16 { WM_CLOSE }, 0, 0);
+  for I := 1 to 50 do
+  begin
+    if not CheckForMutexes('Local\EntityMouseMapper.Engine') then
+      break;
+    Sleep(100);
+  end;
+end;
+
+function InitializeSetup(): Boolean;
+begin
+  CloseEngine();
+  Result := True;
+end;
+
+function InitializeUninstall(): Boolean;
+begin
+  CloseEngine();
+  Result := True;
+end;

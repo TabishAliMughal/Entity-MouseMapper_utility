@@ -10,7 +10,7 @@ use std::time::SystemTime;
 use emm_core::config::{Config, Window, hotkey};
 use emm_engine::devices::{self, Mouse};
 use emm_engine::win::{buttons_swapped, elevated_by_uac, from_wide, process_elevated, process_name, wide};
-use emm_engine::{APP_NAME, TEST_MESSAGE, WINDOW_CLASS, config_path};
+use emm_engine::{APP_NAME, RELOAD_MESSAGE, RELOADED, TEST_MESSAGE, UNREADABLE, WINDOW_CLASS, config_path, stamp};
 use tray_icon::menu::{CheckMenuItem, Menu, MenuEvent, MenuItem};
 use tray_icon::{Icon, TrayIcon, TrayIconBuilder};
 use windows_sys::Win32::Foundation::{ERROR_ALREADY_EXISTS, GetLastError, HWND, LPARAM, LRESULT, POINT, RECT, WPARAM};
@@ -38,7 +38,7 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
     WNDCLASSW, WS_CAPTION, WindowFromPoint,
 };
 
-use crate::hook::{Active, DEVICE, Hook, LAST_SEEN};
+use crate::hook::{self, Active, DEVICE, Hook, LAST_SEEN};
 use crate::inject::{self, Msg};
 use crate::log;
 
@@ -70,10 +70,13 @@ struct App {
     paused: bool,
     test_until: u64,
     test_message: u32,
+    reload_message: u32,
     /// Hook loss: when Raw Input last saw the mouse, and when we asked the hook to show itself.
     raw_seen: u64,
     pinged: u64,
     ticks: u32,
+    /// Buttons already written to the log.
+    logged: [usize; 2],
     tray: Option<(TrayIcon, CheckMenuItem, MenuItem, MenuItem)>,
 }
 
@@ -84,10 +87,6 @@ thread_local! {
 fn now() -> u64 {
     // SAFETY: takes no arguments.
     unsafe { GetTickCount64() }
-}
-
-fn stamp(path: &std::path::Path) -> Option<(SystemTime, u64)> {
-    std::fs::metadata(path).ok().and_then(|m| Some((m.modified().ok()?, m.len())))
 }
 
 fn window_info(window: HWND) -> (Window, u32) {
@@ -268,6 +267,9 @@ impl App {
         }
         self.track();
         self.check_hook();
+        for line in hook::new_presses(&mut self.logged) {
+            log::write(&line);
+        }
     }
 
     fn raw_input(&mut self, handle: HRAWINPUT) {
@@ -383,6 +385,16 @@ fn menu_events() {
 }
 
 unsafe extern "system" fn window_proc(window: HWND, message: u32, wparam: WPARAM, lparam: LPARAM) -> LRESULT {
+    let reloaded = APP.with(|app| {
+        let mut app = app.try_borrow_mut().ok()?;
+        let app = app.as_mut().filter(|a| a.reload_message != 0 && a.reload_message == message)?;
+        app.path = config_path();
+        app.load();
+        Some(if app.broken { UNREADABLE } else { RELOADED })
+    });
+    if let Some(answer) = reloaded {
+        return answer as LRESULT;
+    }
     let handled = APP.with(|app| {
         // Messages that arrive while we are already inside are left to Windows.
         let Ok(mut app) = app.try_borrow_mut() else { return false };
@@ -532,9 +544,12 @@ pub fn run() -> Result<(), String> {
         paused: false,
         test_until: 0,
         test_message,
+        // SAFETY: the string ends in NUL.
+        reload_message: unsafe { RegisterWindowMessageW(wide(RELOAD_MESSAGE).as_ptr()) },
         raw_seen: 0,
         pinged: 0,
         ticks: 0,
+        logged: [0; 2],
         tray: tray(),
     };
     app.load();
