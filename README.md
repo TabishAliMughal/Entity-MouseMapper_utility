@@ -1,8 +1,8 @@
 # Entity Mouse Mapper
 
-A free Windows utility that changes what the mouse buttons and wheel do, everywhere or per application. Windows 10 22H2 and 11, x64 and ARM64 (ARM64 untested). The app detects your mice and lets you customise the controls each one offers. Licence and repo visibility: not decided.
+A free Windows utility that changes what the mouse buttons and wheel do, everywhere or per application. Windows 10 22H2 and 11, x64 and ARM64 (ARM64 not yet built or tested). The app detects your mice and lets you customise the controls each one offers. Licence and repo visibility: not decided.
 
-**Status:** built and locally tested; not released. Not yet tried with a physical multi-button mouse, and the administrator mode, installer and ARM64 build are untested.
+**Status:** built and locally tested; not released. Not yet tried with a physical multi-button mouse, and the administrator mode and installer are untested. ARM64 needs the Visual C++ ARM64 build tools (or CI) and has not been built.
 
 ## Setup (development)
 Needs Rust stable (MSVC) with the `x86_64-pc-windows-msvc` and `aarch64-pc-windows-msvc` targets, the Visual Studio C++ tools and, for installers, Inno Setup 6.
