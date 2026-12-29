@@ -24,4 +24,4 @@ if command -v iscc >/dev/null; then
 else
   echo "Inno Setup (iscc) not found: no installer built"
 fi
-(cd dist && sha256sum ./*.zip ./*.exe 2>/dev/null | sed 's| \*\?\./|  |' > SHA256SUMS.txt || true)
+(cd dist && sha256sum ./EntityMouseMapper-*.zip ./EntityMouseMapper-*.exe 2>/dev/null | sed 's| \*\?\./|  |' > SHA256SUMS.txt || true)

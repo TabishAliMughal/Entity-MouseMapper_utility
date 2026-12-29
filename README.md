@@ -16,7 +16,7 @@ tools/package.sh x64                       # or arm64; output in dist/
 ```
 
 ## Usage
-- Install with the setup exe, or unzip the portable build and start `emm-engine.exe`. Open settings from the tray icon (or start `emm-ui.exe`), and Save to apply.
+- Install with the setup exe, or extract the whole portable zip to a folder (do not run it from inside the zip) and start `emm-ui.exe`. Pick a button, choose an action and Save; saving starts the engine, which sits in the tray (possibly under the hidden-icons arrow). Settings open by themselves when the engine starts with nothing mapped.
 - Nothing changes until you assign an action to a button.
 - A button's action is chosen from the list, recorded, or typed: `keys:Ctrl+C`, `hold:Ctrl`, `toggle:Shift`, `repeat:100:Space`, `seq:+Ctrl C -Ctrl`, `run:notepad.exe`, `layer:2`, `volume-up`, `task-view` and so on.
 - Panic hotkey: Ctrl+Alt+Shift+Pause releases everything and pauses.

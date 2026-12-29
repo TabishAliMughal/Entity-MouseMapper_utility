@@ -1,13 +1,17 @@
 //! Talking to Windows and the engine: windows, elevation, start at logon.
 
-use emm_engine::win::wide;
+use std::path::{Path, PathBuf};
+
+use emm_engine::win::{process_path, wide};
 use emm_engine::{TEST_MESSAGE, WINDOW_CLASS};
 use windows_sys::Win32::Foundation::HWND;
 use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 use windows_sys::Win32::UI::Shell::ShellExecuteW;
-use windows_sys::Win32::UI::WindowsAndMessaging::{FindWindowW, PostMessageW, RegisterWindowMessageW, SW_SHOWNORMAL};
+use windows_sys::Win32::UI::WindowsAndMessaging::{
+    FindWindowW, GetWindowThreadProcessId, PostMessageW, RegisterWindowMessageW, SW_SHOWNORMAL, WM_CLOSE,
+};
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
 const RUN_VALUE: &str = "EntityMouseMapper";
@@ -20,6 +24,32 @@ fn engine_window() -> HWND {
 
 pub fn engine_running() -> bool {
     !engine_window().is_null()
+}
+
+fn other_folder(engine: &Path, own: &Path) -> Option<PathBuf> {
+    let folder = |p: &Path| p.parent().map(|d| d.as_os_str().to_ascii_lowercase());
+    (folder(engine) != folder(own)).then(|| engine.parent().map(PathBuf::from))?
+}
+
+/// The folder of a running engine that is another copy than the one beside this window.
+pub fn foreign_engine() -> Option<PathBuf> {
+    let window = engine_window();
+    if window.is_null() {
+        return None;
+    }
+    let mut pid = 0;
+    // SAFETY: `pid` is valid for writes; a window that is gone leaves it zero.
+    unsafe { GetWindowThreadProcessId(window, &mut pid) };
+    other_folder(Path::new(&process_path(pid)?), &std::env::current_exe().ok()?)
+}
+
+/// Asks the running engine to exit; it releases everything first.
+pub fn close_engine() {
+    let window = engine_window();
+    if !window.is_null() {
+        // SAFETY: posting to a window that is gone just fails.
+        unsafe { PostMessageW(window, WM_CLOSE, 0, 0) };
+    }
 }
 
 /// Asks the engine to leave the buttons alone for `seconds`; zero ends that.
@@ -104,4 +134,17 @@ pub fn set_start_at_logon(on: bool) -> bool {
         }
     };
     status == 0
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::Path;
+
+    #[test]
+    fn an_engine_from_another_folder_is_noticed() {
+        let own = Path::new(r"D:\app\emm-ui.exe");
+        assert_eq!(super::other_folder(Path::new(r"d:\APP\emm-engine.exe"), own), None);
+        let other = super::other_folder(Path::new(r"F:\tmp\emm-engine.exe"), own);
+        assert_eq!(other.as_deref(), Some(Path::new(r"F:\tmp")));
+    }
 }

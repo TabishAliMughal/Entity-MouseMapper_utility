@@ -148,10 +148,24 @@ mod tests {
     }
 
     #[test]
+    #[ignore = "prints the mice attached to this machine; read only"]
+    fn print_attached_mice() {
+        for mouse in super::list() {
+            println!("{mouse:?}");
+        }
+    }
+
+    #[test]
     fn ids_from_paths() {
         assert_eq!(id_of(r"\\?\HID#VID_046d&PID_c52b&MI_01#7&x#{378de44c}").as_deref(), Some("046D:C52B"));
         assert_eq!(id_of(r"\\?\HID#{00001812}_Dev_VID&02046d_PID&b023_REV#9").as_deref(), Some("046D:B023"));
         assert_eq!(id_of(r"\\?\HID#ELAN0709&Col01#5&1d&0&0000#{x}").as_deref(), Some("ELAN0709"));
+        // A real Bluetooth LE mouse with side buttons.
+        assert_eq!(
+            id_of(r"\\?\HID#{00001812-0000-1000-8000-00805f9b34fb}_Dev_VID&021235_PID&aa22_REV&0001_ed8e0e54697a#9")
+                .as_deref(),
+            Some("1235:AA22")
+        );
         assert_eq!(id_of(r"\\?\Root#RDP_MOU#0000"), None);
     }
 }

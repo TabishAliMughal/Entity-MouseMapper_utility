@@ -222,6 +222,11 @@ impl Config {
         table
     }
 
+    /// No binding anywhere: the buttons only do something else once scroll or app settings change.
+    pub fn is_unmapped(&self) -> bool {
+        std::iter::once(&self.default).chain(&self.profiles).all(|p| p.layers.iter().flatten().all(Entry::is_empty))
+    }
+
     /// Targets this configuration can start, to show before importing it.
     pub fn runs(&self) -> Vec<String> {
         std::iter::once(&self.default)
@@ -409,6 +414,15 @@ mod tests {
         assert_eq!(tap(&all, 2, Control::Middle).as_deref(), Some("paste"));
         assert_eq!(tap(&all, 0, Control::X2), None);
         assert_eq!(tap(&c.table(None, "1:2"), 0, Control::X1).as_deref(), Some("cut"));
+    }
+
+    #[test]
+    fn unmapped_until_something_is_bound() {
+        let mut c = Config { profiles: vec![app("a", vec![])], ..Config::default() };
+        c.default.layers[0] = vec![Entry::new("", Control::X1)];
+        assert!(c.is_unmapped());
+        c.profiles[0].layers[2] = vec![entry("", Control::X1, "copy")];
+        assert!(!c.is_unmapped());
     }
 
     #[test]

@@ -79,13 +79,19 @@ pub fn process_elevated(pid: u32) -> bool {
 
 /// File name of the executable of a process.
 pub fn process_name(pid: u32) -> Option<String> {
+    let path = process_path(pid)?;
+    Some(path.rsplit('\\').next().unwrap_or(&path).to_owned())
+}
+
+/// Full path of the executable of a process.
+pub fn process_path(pid: u32) -> Option<String> {
     let process = open_process(pid)?;
     let mut path = [0_u16; 520];
     let mut length = path.len() as u32;
     // SAFETY: `path` holds the `length` characters offered.
     let ok = unsafe { QueryFullProcessImageNameW(process.0, 0, path.as_mut_ptr(), &mut length) };
     let path = from_wide(&path[..length.min(520) as usize]);
-    (ok != 0).then(|| path.rsplit('\\').next().unwrap_or(&path).to_owned())
+    (ok != 0).then_some(path)
 }
 
 pub fn user_sid() -> Option<String> {

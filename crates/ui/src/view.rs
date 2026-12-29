@@ -314,9 +314,40 @@ impl View {
             Ok(()) => {
                 self.saved = self.config.clone();
                 self.say("Saved", false);
+                if !shell::engine_running() {
+                    self.start_engine();
+                }
             }
             Err(e) => self.say(e, true),
         }
+    }
+
+    fn start_engine(&mut self) {
+        if !shell::start_engine() {
+            self.say("emm-engine.exe could not be started. Extract the whole zip to one folder.", true);
+        }
+    }
+
+    /// Swaps a running engine from another folder for the one beside this window.
+    fn replace_engine(&mut self, cx: &mut Context<Self>) {
+        shell::close_engine();
+        cx.spawn(async move |this, cx| {
+            for _ in 0..30 {
+                cx.background_executor().timer(Duration::from_millis(100)).await;
+                if !shell::engine_running() {
+                    break;
+                }
+            }
+            let _ = this.update(cx, |this, cx| {
+                if shell::engine_running() {
+                    this.say("The other engine did not close. Choose Exit on its tray icon.", true);
+                } else {
+                    this.start_engine();
+                }
+                cx.notify();
+            });
+        })
+        .detach();
     }
 
     fn import(&mut self, cx: &mut Context<Self>) {
@@ -676,6 +707,21 @@ impl View {
                 .child(others)
                 .child(self.action_field("Then do", Field::Chord, cx));
         }
+        if self.config.is_unmapped() {
+            page = page.child(div().font_weight(FontWeight::SEMIBOLD).child(
+                "Nothing is remapped yet. Pick a button below, choose what it does under \"Press\", then Save.",
+            ));
+        }
+        if matches!(self.control, Control::Left | Control::Right | Control::Middle)
+            && entry.is_some_and(Entry::is_deferred)
+        {
+            editor = editor.child(
+                div()
+                    .text_sm()
+                    .text_color(cx.theme().danger)
+                    .child("With a hold or chord, this button clicks only when released, so you cannot drag with it."),
+            );
+        }
         page.child(self.devices_row(cx)).child(layers).child(h_flex().gap_3().items_start().child(list).child(editor))
     }
 
@@ -804,6 +850,7 @@ impl Render for View {
         };
         let changed = self.config != self.saved;
         let running = shell::engine_running();
+        let foreign = shell::foreign_engine();
         let needs_admin = self.path.starts_with(emm_engine::admin_dir()) && !elevated_by_uac();
         let footer = h_flex()
             .p_3()
@@ -833,12 +880,15 @@ impl Render for View {
                     "start",
                     "Start",
                     cx,
-                    |this, _, _| {
-                        if !shell::start_engine() {
-                            this.say("emm-engine.exe could not be started", true);
-                        }
-                    },
+                    |this, _, _| this.start_engine(),
                 ))
+            })
+            .when_some(foreign, |row, folder| {
+                row.child(div().text_sm().text_color(cx.theme().danger).child(format!(
+                    "These settings are not in use: the engine running now is another copy, in {}",
+                    folder.display()
+                )))
+                .child(self.button("replace", "Use this copy", cx, |this, _, cx| this.replace_engine(cx)))
             })
             .when(needs_admin, |row| {
                 row.child(self.button("elevate", "Edit as administrator", cx, |_, _, cx| {

@@ -32,10 +32,10 @@ use windows_sys::Win32::UI::Shell::{QUNS_RUNNING_D3D_FULL_SCREEN, SHQueryUserNot
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, EVENT_SYSTEM_DESKTOPSWITCH, GA_ROOT, GWL_STYLE, GetAncestor,
     GetClassNameW, GetCursorPos, GetForegroundWindow, GetMessageW, GetWindowLongW, GetWindowRect, GetWindowTextW,
-    GetWindowThreadProcessId, IsZoomed, MSG, PostQuitMessage, RegisterClassW, RegisterWindowMessageW, SetTimer,
-    TranslateMessage, WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY, WM_ENDSESSION, WM_HOTKEY, WM_INPUT,
-    WM_INPUT_DEVICE_CHANGE, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE, WNDCLASSW,
-    WS_CAPTION, WindowFromPoint,
+    GetWindowThreadProcessId, IsZoomed, MB_ICONWARNING, MSG, MessageBoxW, PostQuitMessage, RegisterClassW,
+    RegisterWindowMessageW, SetTimer, TranslateMessage, WINEVENT_OUTOFCONTEXT, WM_CLOSE, WM_DESTROY, WM_ENDSESSION,
+    WM_HOTKEY, WM_INPUT, WM_INPUT_DEVICE_CHANGE, WM_POWERBROADCAST, WM_QUERYENDSESSION, WM_TIMER, WM_WTSSESSION_CHANGE,
+    WNDCLASSW, WS_CAPTION, WindowFromPoint,
 };
 
 use crate::hook::{Active, DEVICE, Hook, LAST_SEEN};
@@ -170,6 +170,11 @@ impl App {
                 (self.config, self.broken) = (Config::default(), true);
             }
         }
+        log::write(&format!(
+            "settings: {} ({})",
+            self.path.display(),
+            if self.config.is_unmapped() { "no button is mapped" } else { "buttons mapped" }
+        ));
         self.hotkeys();
         self.hook.release_all();
         self.publish();
@@ -484,7 +489,24 @@ fn register(window: HWND) {
     }
 }
 
+/// Started from inside the zip, only this file is unpacked and there is no way to set anything up.
+fn incomplete_folder() -> bool {
+    let ui = std::env::current_exe().ok().map(|p| p.with_file_name("emm-ui.exe"));
+    if cfg!(debug_assertions) || ui.is_some_and(|p| p.exists()) {
+        return false;
+    }
+    let text = wide(
+        "emm-ui.exe is not in the same folder.\n\nExtract the whole zip to a folder first, then start the program from there.",
+    );
+    // SAFETY: both strings end in NUL and outlive the call.
+    unsafe { MessageBoxW(std::ptr::null_mut(), text.as_ptr(), wide(APP_NAME).as_ptr(), MB_ICONWARNING) };
+    true
+}
+
 pub fn run() -> Result<(), String> {
+    if incomplete_folder() {
+        return Err("emm-ui.exe is missing beside the engine; not started".into());
+    }
     let name = wide(r"Local\EntityMouseMapper.Engine");
     // SAFETY: the name ends in NUL. The mutex lives as long as the process.
     let (mutex, error) = unsafe { (CreateMutexW(std::ptr::null(), 0, name.as_ptr()), GetLastError()) };
@@ -516,6 +538,10 @@ pub fn run() -> Result<(), String> {
         tray: tray(),
     };
     app.load();
+    // A tray icon alone is easy to miss, and with nothing mapped the mouse behaves as before.
+    if app.config.is_unmapped() {
+        open_settings();
+    }
     register(window);
     APP.set(Some(app));
     log::write(concat!("started ", env!("CARGO_PKG_VERSION")));
