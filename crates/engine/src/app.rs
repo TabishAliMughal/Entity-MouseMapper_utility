@@ -331,24 +331,9 @@ fn open_settings() {
     }
 }
 
-/// A plain mouse outline, so no image file is needed.
+/// The application icon, embedded by build.rs as resource 1.
 fn icon() -> Option<Icon> {
-    let mut pixels = Vec::with_capacity(32 * 32 * 4);
-    for y in 0..32_i32 {
-        for x in 0..32_i32 {
-            let (dx, dy) = ((x - 16) * 3, (y - 16) * 2);
-            let body = dx * dx + dy * dy <= 28 * 28;
-            let line = body && ((y < 14 && (x - 16).abs() <= 1) || (y == 14));
-            pixels.extend_from_slice(if line {
-                &[255, 255, 255, 255]
-            } else if body {
-                &[0, 120, 212, 255]
-            } else {
-                &[0; 4]
-            });
-        }
-    }
-    Icon::from_rgba(pixels, 32, 32).ok()
+    Icon::from_resource(1, Some((32, 32))).ok()
 }
 
 fn tray() -> Option<(TrayIcon, CheckMenuItem, MenuItem, MenuItem)> {

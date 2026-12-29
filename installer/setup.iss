@@ -21,6 +21,7 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.19045
 AppMutex=Local\EntityMouseMapper.Engine
 OutputDir=..\dist
+SetupIconFile=..\assets\icon.ico
 OutputBaseFilename=EntityMouseMapper-{#Version}-{#Arch}-setup
 UninstallDisplayIcon={app}\emm-ui.exe
 

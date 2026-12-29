@@ -1440,6 +1440,7 @@ dependencies = [
 name = "emm-engine"
 version = "26.12.29"
 dependencies = [
+ "embed-resource",
  "emm-core",
  "tray-icon",
  "windows-sys 0.61.2",
@@ -1449,6 +1450,7 @@ dependencies = [
 name = "emm-ui"
 version = "26.12.29"
 dependencies = [
+ "embed-resource",
  "emm-core",
  "emm-engine",
  "gpui-kit",
