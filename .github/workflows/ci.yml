@@ -14,6 +14,8 @@ jobs:
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
       - shell: bash
+        run: command -v iscc || { choco install innosetup -y --no-progress; echo 'C:\Program Files (x86)\Inno Setup 6' >> "$GITHUB_PATH"; }
+      - shell: bash
         run: |
           tools/package.sh x64
           tools/package.sh arm64

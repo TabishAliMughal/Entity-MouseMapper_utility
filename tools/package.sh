@@ -15,7 +15,7 @@ cargo build --release --locked --target "$target"
 out=${CARGO_TARGET_DIR:-target}/$target/release
 stage=dist/EntityMouseMapper-$version-$arch
 rm -rf "$stage" && mkdir -p "$stage"
-cp "$out/emm-engine.exe" "$out/emm-ui.exe" "$stage/"
+cp "$out/emm-engine.exe" "$out/emm-ui.exe" LICENSE "$stage/"
 touch "$stage/portable.flag"
 powershell -NoProfile -Command "Compress-Archive -Force -Path '$stage/*' -DestinationPath '$stage-portable.zip'"
 rm -rf "$stage"

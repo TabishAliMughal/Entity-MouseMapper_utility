@@ -29,6 +29,7 @@ UninstallDisplayIcon={app}\emm-ui.exe
 Name: "startup"; Description: "Start with Windows"; Flags: unchecked
 
 [Files]
+Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Source}\emm-engine.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#Source}\emm-ui.exe"; DestDir: "{app}"; Flags: ignoreversion
 #ifdef Seed
