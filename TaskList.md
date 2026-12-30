@@ -20,7 +20,7 @@ Status: [x] done, [ ] pending. This is the only task record (never put tasks or 
 ## Foundation
 2. [x] Planning documents. **Done when:** PRD, architecture, spikes, test plan, release doc, TaskList, README and INDEX exist.
 3. [ ] Scaffold workspace (`core`, `engine`, `ui`), `LICENSE` (ask the user for licence and repo visibility first), release profile, lints, `.gitignore`, CI. **Done when:** `cargo build`, `cargo test` and clippy pass for x64, ARM64 cross-build succeeds, CI file present. **Depends on:** 1.
-   2026-12-29: workspace, release profile, lints, CI file done; x64 build, tests and clippy pass. Open: licence and visibility (user), no LICENSE file; ARM64 cross-build fails here (no Visual C++ ARM64 libraries installed).
+   2026-12-29: workspace, release profile, lints, CI file done; x64 build, tests and clippy pass. MIT `LICENSE` added and repo created private (user, 2026-12-30). Open: ARM64 cross-build fails here (no Visual C++ ARM64 libraries installed).
 4. [ ] UI toolkit gate: small `gpui-kit` window checked for keyboard, screen reader, DPI and ARM64 build; fall back to `egui` if it fails. **Done when:** choice and evidence recorded in the architecture doc. **Depends on:** 3.
    2026-12-29: gpui-kit chosen; names and roles confirmed through UI Automation, evidence in the test plan. Open: Narrator/NVDA by ear, DPI, ARM64.
 

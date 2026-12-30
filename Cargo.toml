@@ -6,6 +6,7 @@ members = ["crates/core", "crates/engine", "crates/ui"]
 version = "26.12.29"
 edition = "2024"
 publish = false
+license = "MIT"
 
 [workspace.dependencies]
 emm-core = { path = "crates/core" }
